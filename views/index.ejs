@@ -6,7 +6,7 @@
     <title>Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis</title>
 
     <!-- SEO -->
-    <meta name="description" content="Kaminoa Uploader: layanan unggah file gratis dan cepat. Bagikan file hingga 50MB lewat tautan, otomatis terhapus dalam 1 jam demi privasi.">
+    <meta name="description" content="Kaminoa Uploader: layanan unggah file gratis dan cepat. Bagikan file hingga 100MB lewat tautan, otomatis terhapus dalam 1 jam demi privasi.">
     <meta name="keywords" content="upload file, unggah file, berbagi file, file sharing, file sementara, hosting file gratis, kaminoa uploader">
     <meta name="author" content="Kaminoa">
     <meta name="robots" content="index, follow">
@@ -17,13 +17,13 @@
     <meta property="og:site_name" content="Kaminoa Uploader">
     <meta property="og:url" content="https://up.kaminoater.top/">
     <meta property="og:title" content="Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis">
-    <meta property="og:description" content="Unggah file hingga 50MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
+    <meta property="og:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
     <meta property="og:locale" content="id_ID">
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis">
-    <meta name="twitter:description" content="Unggah file hingga 50MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
+    <meta name="twitter:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Playfair+Display:wght@700;900&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
     <style>
@@ -392,7 +392,7 @@
             <div class="file-upload-box">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
                 <span>Klik atau Seret File ke Sini</span>
-                <small>Maksimal ukuran file: 50MB</small>
+                <small>Maksimal ukuran file: 100MB</small>
             </div>
             <input type="file" name="fileToUpload" id="fileToUpload" onchange="document.getElementById('file-name').textContent = this.files[0] ? 'File terpilih: ' + this.files[0].name : ''">
         </div>
@@ -427,7 +427,7 @@
         </details>
         <details>
             <summary>Berapa ukuran file maksimal?</summary>
-            <p>Maksimal 50MB per file. File yang lebih besar dari itu akan ditolak.</p>
+            <p>Maksimal 100MB per file. File yang lebih besar dari itu akan ditolak. File berukuran besar diunggah otomatis secara bertahap (chunk) agar lebih stabil.</p>
         </details>
         <details>
             <summary>Apakah nama file asli saya tetap dipakai?</summary>
@@ -449,8 +449,27 @@
 </footer>
 
 <script>
-    // Batas ukuran file, harus sama dengan pengecekan di server (50MB).
-    var MAX_FILE_SIZE = 50000000;
+    // Batas ukuran file, harus sama dengan pengecekan di server (100MB).
+    var MAX_FILE_SIZE = 100 * 1024 * 1024;
+    // File di atas ambang ini diunggah bertahap (chunk) agar lebih tahan putus.
+    var CHUNK_THRESHOLD = 10 * 1024 * 1024;
+
+    function escapeHtml(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function parseJsonSafe(text) {
+        try {
+            return JSON.parse(text);
+        } catch (e) {
+            return null;
+        }
+    }
 
     function scrollToMessage() {
         var el = document.querySelector('.message');
@@ -459,10 +478,153 @@
         }
     }
 
+    function setProgress(percent, label) {
+        document.getElementById('progress-text').textContent = label;
+        document.getElementById('progress-bar').style.width = percent + '%';
+    }
+
     function showError(msg) {
         document.getElementById('message-container').innerHTML =
-            "<div class='message error'><strong>Maaf!</strong> " + msg + "</div>";
+            "<div class='message error'><strong>Maaf!</strong> " + escapeHtml(msg) + "</div>";
         scrollToMessage();
+    }
+
+    // Upload biasa (multipart) untuk file kecil.
+    function uploadDirect(file, onDone, onFail) {
+        var formData = new FormData();
+        formData.append('fileToUpload', file);
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '', true);
+
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                var percentComplete = Math.round((e.loaded / e.total) * 100);
+                setProgress(percentComplete, 'Sedang mengunggah... ' + percentComplete + '%');
+
+                if (percentComplete === 100) {
+                    setProgress(100, 'Memproses file di server...');
+                }
+            }
+        };
+
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                var parser = new DOMParser();
+                var doc = parser.parseFromString(xhr.responseText, 'text/html');
+                var message = doc.querySelector('.message');
+
+                if (message) {
+                    onDone(message.outerHTML);
+                } else {
+                    onFail('Terjadi kesalahan saat memproses respons server.');
+                }
+            } else {
+                onFail('Terjadi kesalahan koneksi ke server.');
+            }
+        };
+
+        xhr.onerror = function() {
+            onFail('Terjadi kesalahan koneksi.');
+        };
+
+        xhr.send(formData);
+    }
+
+    // Kirim satu chunk sebagai binary mentah lewat PUT.
+    function sendChunk(uploadId, index, blob, onProgress) {
+        return new Promise(function(resolve, reject) {
+            var xhr = new XMLHttpRequest();
+            xhr.open('PUT', '/api/chunk/' + uploadId + '/' + index, true);
+            xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+            xhr.upload.onprogress = function(e) {
+                if (e.lengthComputable && onProgress) {
+                    onProgress(e.loaded);
+                }
+            };
+
+            xhr.onload = function() {
+                var data = parseJsonSafe(xhr.responseText) || {};
+                if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+                    resolve(data);
+                } else {
+                    reject(new Error(data.error || 'Gagal mengunggah bagian ' + (index + 1) + '.'));
+                }
+            };
+
+            xhr.onerror = function() {
+                reject(new Error('Terjadi kesalahan koneksi saat mengunggah bagian ' + (index + 1) + '.'));
+            };
+
+            xhr.send(blob);
+        });
+    }
+
+    // Upload bertahap (chunk) untuk file besar.
+    async function uploadInChunks(file, onDone, onFail) {
+        var uploadId = null;
+        try {
+            // 1) Mulai sesi unggahan.
+            var initRes = await fetch('/api/chunk/init', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, size: file.size }),
+            });
+            var initData = parseJsonSafe(await initRes.text()) || {};
+            if (!initRes.ok || !initData.success) {
+                throw new Error(initData.error || 'Gagal memulai unggahan.');
+            }
+
+            uploadId = initData.uploadId;
+            var chunkSize = initData.chunkSize;
+            var totalChunks = initData.totalChunks;
+
+            // 2) Kirim tiap chunk berurutan sambil menampilkan progres keseluruhan.
+            for (var i = 0; i < totalChunks; i++) {
+                var start = i * chunkSize;
+                var end = Math.min(file.size, start + chunkSize);
+                var blob = file.slice(start, end);
+
+                await sendChunk(uploadId, i, blob, (function(chunkStart) {
+                    return function(loadedInChunk) {
+                        var loaded = chunkStart + loadedInChunk;
+                        var percent = Math.min(99, Math.floor((loaded / file.size) * 100));
+                        setProgress(percent, 'Sedang mengunggah... ' + percent + '%');
+                    };
+                })(start));
+            }
+
+            // 3) Minta server menggabungkan chunk menjadi file final.
+            setProgress(100, 'Menyatukan file di server...');
+            var completeRes = await fetch('/api/chunk/' + uploadId + '/complete', {
+                method: 'POST',
+            });
+            var completeData = parseJsonSafe(await completeRes.text()) || {};
+            if (!completeRes.ok || !completeData.success) {
+                throw new Error(completeData.error || 'Gagal menyelesaikan unggahan.');
+            }
+            uploadId = null; // sesi sudah dibersihkan server
+
+            var filename = escapeHtml(completeData.filename);
+            var isMediaFile = /\.(jpe?g|png|gif|webp|mp4|webm|ogg)$/i.test(completeData.filename || '');
+            var downloadAttr = isMediaFile ? '' : 'download';
+            var html =
+                "<div class='message success'><strong>Berhasil!</strong> File " + filename + " telah diunggah." +
+                " <br><small style='color:#e53e3e;'>(File ini akan dihapus otomatis dalam 1 jam)</small><br>" +
+                "<a href='" + escapeHtml(completeData.url) + "' target='_blank' " + downloadAttr + " class='btn-link'>Buka / Download File</a></div>";
+            onDone(html);
+        } catch (err) {
+            // Batalkan sesi kalau sudah dibuat tapi gagal di tengah jalan.
+            if (uploadId) {
+                try {
+                    await fetch('/api/chunk/' + uploadId, { method: 'DELETE' });
+                } catch (e) {
+                    // abaikan
+                }
+            }
+            onFail(err && err.message ? err.message : 'Terjadi kesalahan saat mengunggah file.');
+        }
     }
 
     // Bersihkan pesan sukses/error lama begitu user memilih file baru,
@@ -475,7 +637,7 @@
         if (this.files[0] && this.files[0].size > MAX_FILE_SIZE) {
             this.value = '';
             document.getElementById('file-name').textContent = '';
-            showError('Ukuran file terlalu besar. Maksimal 50MB.');
+            showError('Ukuran file terlalu besar. Maksimal 100MB.');
         }
     });
 
@@ -488,16 +650,15 @@
             e.preventDefault();
             fileInput.value = '';
             document.getElementById('file-name').textContent = '';
-            showError('Ukuran file terlalu besar. Maksimal 50MB.');
+            showError('Ukuran file terlalu besar. Maksimal 100MB.');
             return;
         }
 
         e.preventDefault();
 
+        var file = fileInput.files[0];
         var submitBtn = document.getElementById('submit-btn');
         var loadingContainer = document.getElementById('loading-container');
-        var progressText = document.getElementById('progress-text');
-        var progressBar = document.getElementById('progress-bar');
         var messageContainer = document.getElementById('message-container');
 
         submitBtn.style.display = 'none';
@@ -505,57 +666,28 @@
         messageContainer.innerHTML = '';
         // Hapus juga pesan lama yang dirender server (di luar message-container) agar tidak nyangkut.
         document.querySelectorAll('.message').forEach(function(el) { el.remove(); });
-        progressText.textContent = 'Sedang mengunggah... 0%';
-        progressBar.style.width = '0%';
+        setProgress(0, 'Sedang mengunggah... 0%');
 
-        var formData = new FormData(this);
-        var xhr = new XMLHttpRequest();
-
-        xhr.open('POST', '', true);
-
-        xhr.upload.onprogress = function(e) {
-            if (e.lengthComputable) {
-                var percentComplete = Math.round((e.loaded / e.total) * 100);
-                progressText.textContent = 'Sedang mengunggah... ' + percentComplete + '%';
-                progressBar.style.width = percentComplete + '%';
-
-                if (percentComplete === 100) {
-                    progressText.textContent = 'Memproses file di server...';
-                }
-            }
-        };
-
-        xhr.onload = function() {
-            if (xhr.status === 200) {
-                var parser = new DOMParser();
-                var doc = parser.parseFromString(xhr.responseText, 'text/html');
-                var message = doc.querySelector('.message');
-
-                if (message) {
-                    messageContainer.innerHTML = message.outerHTML;
-                }
-
-                submitBtn.style.display = 'block';
-                loadingContainer.style.display = 'none';
-                fileInput.value = '';
-                document.getElementById('file-name').textContent = '';
-                scrollToMessage();
-            } else {
-                messageContainer.innerHTML = "<div class='message error'><strong>Error!</strong> Terjadi kesalahan koneksi ke server.</div>";
-                submitBtn.style.display = 'block';
-                loadingContainer.style.display = 'none';
-                scrollToMessage();
-            }
-        };
-
-        xhr.onerror = function() {
-            messageContainer.innerHTML = "<div class='message error'><strong>Error!</strong> Terjadi kesalahan koneksi.</div>";
+        function onDone(html) {
+            messageContainer.innerHTML = html;
             submitBtn.style.display = 'block';
             loadingContainer.style.display = 'none';
+            fileInput.value = '';
+            document.getElementById('file-name').textContent = '';
             scrollToMessage();
-        };
+        }
 
-        xhr.send(formData);
+        function onFail(msg) {
+            submitBtn.style.display = 'block';
+            loadingContainer.style.display = 'none';
+            showError(msg);
+        }
+
+        if (file.size > CHUNK_THRESHOLD) {
+            uploadInChunks(file, onDone, onFail);
+        } else {
+            uploadDirect(file, onDone, onFail);
+        }
     });
 
     // Jika pesan sudah ada saat halaman dimuat (submit non-AJAX), langsung scroll ke sana.

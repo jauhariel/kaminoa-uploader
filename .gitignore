@@ -1,11 +1,14 @@
-# Dependency Node.js
+# Dependency
 node_modules/
 
 # File yang diupload user — jangan ikut ke repo
 uploads/*
 uploads/temp/*
+uploads/chunks/*
 
 # Tapi tetap simpan struktur foldernya
 !uploads/.gitkeep
 !uploads/temp/
 !uploads/temp/.gitkeep
+!uploads/chunks/
+!uploads/chunks/.gitkeep

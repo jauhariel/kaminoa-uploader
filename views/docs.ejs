@@ -235,7 +235,7 @@
         <p>Semua file bersifat sementara dan dihapus otomatis dalam 1 jam.</p>
         <table>
             <tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr>
-            <tr><td><code>file</code></td><td>file</td><td>Ya</td><td>File yang ingin diunggah (maks. 50MB).</td></tr>
+            <tr><td><code>file</code></td><td>file</td><td>Ya</td><td>File yang ingin diunggah (maks. 100MB).</td></tr>
         </table>
 
         <h2>Contoh — cURL</h2>
@@ -274,6 +274,38 @@ const res = await fetch('<%= apiUrl %>', { method: 'POST', body: form });
 const data = await res.json();
 console.log(data.url);</code></pre>
 
+        <h2>Upload File Besar (Chunked)</h2>
+        <p>Untuk file besar hingga 100MB, unggahan dapat dipecah menjadi beberapa bagian (chunk) agar lebih tahan terhadap koneksi yang terputus. Halaman web sudah memakai alur ini otomatis untuk file di atas 10MB. Alur API-nya:</p>
+        <ol>
+            <li><span class="endpoint"><span class="method">POST</span>/api/chunk/init</span> — kirim JSON <code>{"filename":"video.mp4","size":104857600}</code>. Respons berisi <code>uploadId</code>, <code>chunkSize</code> (5MB), dan <code>totalChunks</code>.</li>
+            <li><span class="endpoint"><span class="method">PUT</span>/api/chunk/:uploadId/:index</span> — kirim tiap chunk sebagai binary mentah dengan header <code>Content-Type: application/octet-stream</code>. <code>index</code> dimulai dari <code>0</code>; semua chunk berukuran <code>chunkSize</code>, kecuali chunk terakhir (sisanya).</li>
+            <li><span class="endpoint"><span class="method">POST</span>/api/chunk/:uploadId/complete</span> — gabungkan chunk menjadi file final. Respons sama dengan upload biasa (<code>url</code>, <code>filename</code>, dst.).</li>
+            <li><span class="endpoint"><span class="method">DELETE</span>/api/chunk/:uploadId</span> — opsional, batalkan dan hapus sesi chunk.</li>
+        </ol>
+        <p>Sesi chunk yang tidak diselesaikan juga dihapus otomatis setelah 1 jam.</p>
+        <pre><code>const base = '<%= apiUrl.replace(/\/api$/, '') %>';
+const file = fileInput.files[0]; // mis. file 100MB
+
+const init = await fetch(`${base}/api/chunk/init`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ filename: file.name, size: file.size }),
+}).then((r) =&gt; r.json());
+
+for (let i = 0; i &lt; init.totalChunks; i++) {
+  const chunk = file.slice(i * init.chunkSize, (i + 1) * init.chunkSize);
+  await fetch(`${base}/api/chunk/${init.uploadId}/${i}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: chunk,
+  });
+}
+
+const result = await fetch(`${base}/api/chunk/${init.uploadId}/complete`, {
+  method: 'POST',
+}).then((r) =&gt; r.json());
+console.log(result.url);</code></pre>
+
         <h2>Respons Berhasil (200)</h2>
         <pre><code>{
   "success": true,
@@ -287,9 +319,9 @@ console.log(data.url);</code></pre>
         <h2>Respons Gagal</h2>
         <pre><code>{
   "success": false,
-  "error": "Ukuran file terlalu besar. Maksimal 50MB."
+  "error": "Ukuran file terlalu besar. Maksimal 100MB."
 }</code></pre>
-        <p>Kode status yang mungkin: <code>400</code> (request salah), <code>405</code> (metode bukan POST), <code>413</code> (file terlalu besar), <code>500</code> (gagal simpan).</p>
+        <p>Kode status yang mungkin: <code>400</code> (request salah / chunk tidak sesuai), <code>404</code> (sesi chunk tidak ditemukan), <code>405</code> (metode bukan POST), <code>413</code> (file/chunk terlalu besar), <code>500</code> (gagal simpan).</p>
 
         <a href="/" class="btn-home">← Kembali ke Beranda</a>
     </div>
