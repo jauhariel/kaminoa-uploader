@@ -232,19 +232,22 @@
         <p>Kirim request dengan <code>Content-Type: multipart/form-data</code>.</p>
 
         <h2>Parameter</h2>
-        <p>Semua file bersifat sementara dan dihapus otomatis dalam 1 jam.</p>
+        <p>Semua file bersifat sementara dan dihapus otomatis sesuai durasi yang dipilih (default 1 jam, maksimal 1 hari).</p>
         <table>
             <tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr>
             <tr><td><code>file</code></td><td>file</td><td>Ya</td><td>File yang ingin diunggah (maks. 100MB).</td></tr>
+            <tr><td><code>duration</code></td><td>number</td><td>Tidak</td><td>Durasi penyimpanan dalam detik: <code>3600</code> (1 jam, default), <code>21600</code> (6 jam), <code>43200</code> (12 jam), <code>86400</code> (1 hari).</td></tr>
         </table>
 
         <h2>Contoh — cURL</h2>
         <pre><code>curl -X POST <%= apiUrl %> \
-  -F "file=@/path/ke/file.jpg"</code></pre>
+  -F "file=@/path/ke/file.jpg" \
+  -F "duration=21600"</code></pre>
 
         <h2>Contoh — JavaScript (fetch)</h2>
         <pre><code>const form = new FormData();
 form.append('file', fileInput.files[0]);
+form.append('duration', '21600'); // opsional: 3600 / 21600 / 43200 / 86400
 
 const res = await fetch('<%= apiUrl %>', {
   method: 'POST',
@@ -277,7 +280,7 @@ console.log(data.url);</code></pre>
         <h2>Upload File Besar (Chunked)</h2>
         <p>Untuk file besar hingga 100MB, unggahan dapat dipecah menjadi beberapa bagian (chunk) agar lebih tahan terhadap koneksi yang terputus. Halaman web sudah memakai alur ini otomatis untuk file di atas 10MB. Alur API-nya:</p>
         <ol>
-            <li><span class="endpoint"><span class="method">POST</span>/api/chunk/init</span> — kirim JSON <code>{"filename":"video.mp4","size":104857600}</code>. Respons berisi <code>uploadId</code>, <code>chunkSize</code> (5MB), dan <code>totalChunks</code>.</li>
+            <li><span class="endpoint"><span class="method">POST</span>/api/chunk/init</span> — kirim JSON <code>{"filename":"video.mp4","size":104857600,"duration":21600}</code> (<code>duration</code> opsional, detik; default 1 jam). Respons berisi <code>uploadId</code>, <code>chunkSize</code> (5MB), dan <code>totalChunks</code>.</li>
             <li><span class="endpoint"><span class="method">PUT</span>/api/chunk/:uploadId/:index</span> — kirim tiap chunk sebagai binary mentah dengan header <code>Content-Type: application/octet-stream</code>. <code>index</code> dimulai dari <code>0</code>; semua chunk berukuran <code>chunkSize</code>, kecuali chunk terakhir (sisanya).</li>
             <li><span class="endpoint"><span class="method">POST</span>/api/chunk/:uploadId/complete</span> — gabungkan chunk menjadi file final. Respons sama dengan upload biasa (<code>url</code>, <code>filename</code>, dst.).</li>
             <li><span class="endpoint"><span class="method">DELETE</span>/api/chunk/:uploadId</span> — opsional, batalkan dan hapus sesi chunk.</li>
@@ -289,7 +292,7 @@ const file = fileInput.files[0]; // mis. file 100MB
 const init = await fetch(`${base}/api/chunk/init`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ filename: file.name, size: file.size }),
+  body: JSON.stringify({ filename: file.name, size: file.size, duration: 21600 }),
 }).then((r) =&gt; r.json());
 
 for (let i = 0; i &lt; init.totalChunks; i++) {
@@ -315,6 +318,7 @@ console.log(result.url);</code></pre>
   "type": "temporary",
   "expires_in": 3600
 }</code></pre>
+        <p><code>expires_in</code> adalah durasi penyimpanan dalam detik sesuai field <code>duration</code> yang dipilih (contoh di atas memakai default 1 jam).</p>
 
         <h2>Respons Gagal</h2>
         <pre><code>{

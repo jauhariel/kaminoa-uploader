@@ -5,6 +5,7 @@ node_modules/
 uploads/*
 uploads/temp/*
 uploads/chunks/*
+uploads/meta/*
 
 # Tapi tetap simpan struktur foldernya
 !uploads/.gitkeep
@@ -12,3 +13,5 @@ uploads/chunks/*
 !uploads/temp/.gitkeep
 !uploads/chunks/
 !uploads/chunks/.gitkeep
+!uploads/meta/
+!uploads/meta/.gitkeep

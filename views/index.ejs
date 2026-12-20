@@ -6,7 +6,7 @@
     <title>Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis</title>
 
     <!-- SEO -->
-    <meta name="description" content="Kaminoa Uploader: layanan unggah file gratis dan cepat. Bagikan file hingga 100MB lewat tautan, otomatis terhapus dalam 1 jam demi privasi.">
+    <meta name="description" content="Kaminoa Uploader: layanan unggah file gratis dan cepat. Bagikan file hingga 100MB lewat tautan, pilih durasi simpan 1 jam sampai 1 hari, otomatis terhapus demi privasi.">
     <meta name="keywords" content="upload file, unggah file, berbagi file, file sharing, file sementara, hosting file gratis, kaminoa uploader">
     <meta name="author" content="Kaminoa">
     <meta name="robots" content="index, follow">
@@ -17,13 +17,13 @@
     <meta property="og:site_name" content="Kaminoa Uploader">
     <meta property="og:url" content="https://up.kaminoater.top/">
     <meta property="og:title" content="Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis">
-    <meta property="og:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
+    <meta property="og:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Pilih durasi simpan 1 jam sampai 1 hari; file otomatis terhapus.">
     <meta property="og:locale" content="id_ID">
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Kaminoa Uploader — Unggah & Bagikan File Sementara Gratis">
-    <meta name="twitter:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Semua file otomatis terhapus dalam 1 jam.">
+    <meta name="twitter:description" content="Unggah file hingga 100MB dan dapatkan tautan untuk dibagikan. Pilih durasi simpan 1 jam sampai 1 hari; file otomatis terhapus.">
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Playfair+Display:wght@700;900&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
     <style>
@@ -153,7 +153,39 @@
             margin-top: 5px;
             display: block;
         }
-        button {
+        .duration-select-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 15px;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(232, 200, 122, 0.35);
+            border-radius: 8px;
+            text-align: left;
+        }
+        .duration-select-wrapper label {
+            font-family: 'EB Garamond', serif;
+            font-size: 16px;
+            color: #cdbf97;
+        }
+        .duration-select-wrapper select {
+            font-family: 'EB Garamond', serif;
+            font-size: 16px;
+            font-weight: 600;
+            color: #f3e9cf;
+            background: #1d4f4b;
+            border: 1px solid rgba(232, 200, 122, 0.55);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .duration-select-wrapper select:focus {
+            outline: 2px solid rgba(232, 200, 122, 0.7);
+            outline-offset: 1px;
+        }
+        #submit-btn {
             width: 100%;
             padding: 14px;
             background: linear-gradient(135deg, #f1d589 0%, #d9b65f 50%, #c69d48 100%);
@@ -168,11 +200,11 @@
             box-shadow: 0 3px 0 #a8842f;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-        button:hover {
+        #submit-btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
         }
-        button:active {
+        #submit-btn:active {
             transform: translateY(0);
         }
         .message {
@@ -229,6 +261,29 @@
         }
         .btn-link:hover {
             background: #38a169;
+        }
+        .btn-copy {
+            display: inline-block;
+            margin-top: 10px;
+            margin-left: 8px;
+            padding: 8px 16px;
+            background: #fff;
+            color: #2f6b1f;
+            border: 1px solid #5fb83d;
+            border-radius: 6px;
+            font-family: 'EB Garamond', serif;
+            font-weight: 600;
+            font-size: 17px;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+        .btn-copy:hover {
+            background: #e6f7da;
+        }
+        .btn-copy.copied {
+            background: #48bb78;
+            border-color: #48bb78;
+            color: #fff;
         }
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(-10px); }
@@ -385,7 +440,7 @@
 
 <div class="container">
     <h2>Kaminoa Uploader</h2>
-    <p class="subtitle">Unggah file sementara — dihapus otomatis dalam 1 jam</p>
+    <p class="subtitle">Unggah file sementara — pilih durasi 1 jam sampai 1 hari</p>
 
     <form action="" method="post" enctype="multipart/form-data">
         <div class="file-upload-wrapper">
@@ -397,7 +452,15 @@
             <input type="file" name="fileToUpload" id="fileToUpload" onchange="document.getElementById('file-name').textContent = this.files[0] ? 'File terpilih: ' + this.files[0].name : ''">
         </div>
         <div id="file-name"></div>
-        <p class="duration-note">Semua file bersifat <strong>sementara</strong> dan dihapus otomatis dalam 1 jam.</p>
+        <div class="duration-select-wrapper">
+            <label for="duration">Durasi penyimpanan</label>
+            <select name="duration" id="duration">
+                <% durations.forEach(function(d) { %>
+                <option value="<%= d.seconds %>" <%= d.seconds === selectedDuration ? 'selected' : '' %>><%= d.label %></option>
+                <% }); %>
+            </select>
+        </div>
+        <p class="duration-note">Semua file bersifat <strong>sementara</strong> — dihapus otomatis sesuai durasi yang dipilih.</p>
         <button type="submit" name="submit" id="submit-btn">Unggah File</button>
         <div id="loading-container">
             <div style="display: flex; align-items: center;">
@@ -423,7 +486,7 @@
         </details>
         <details>
             <summary>Berapa lama file saya disimpan?</summary>
-            <p>Semua file bersifat <strong>sementara</strong> dan dihapus otomatis dalam 1 jam setelah diunggah.</p>
+            <p>Kamu bisa memilih durasi penyimpanan <strong>1 jam, 6 jam, 12 jam, atau 1 hari</strong>. File dihapus otomatis setelah durasi tersebut berakhir.</p>
         </details>
         <details>
             <summary>Berapa ukuran file maksimal?</summary>
@@ -471,6 +534,16 @@
         }
     }
 
+    function getSelectedDuration() {
+        var select = document.getElementById('duration');
+        return select ? Number(select.value) : 3600;
+    }
+
+    function durationLabel(seconds) {
+        var labels = { '3600': '1 jam', '21600': '6 jam', '43200': '12 jam', '86400': '1 hari' };
+        return labels[String(seconds)] || '1 jam';
+    }
+
     function scrollToMessage() {
         var el = document.querySelector('.message');
         if (el) {
@@ -478,10 +551,104 @@
         }
     }
 
+    function formatBytes(bytes) {
+        if (!isFinite(bytes) || bytes <= 0) return '0 B';
+        if (bytes < 1024) return Math.round(bytes) + ' B';
+        var units = ['KB', 'MB', 'GB'];
+        var value = bytes;
+        var unit = -1;
+        do {
+            value /= 1024;
+            unit++;
+        } while (value >= 1024 && unit < units.length - 1);
+        var decimals = value >= 100 ? 0 : 1;
+        return value.toFixed(decimals).replace('.', ',') + ' ' + units[unit];
+    }
+
     function setProgress(percent, label) {
         document.getElementById('progress-text').textContent = label;
         document.getElementById('progress-bar').style.width = percent + '%';
     }
+
+    function setUploadProgress(loaded, total, percent) {
+        var clamped = Math.min(loaded, total);
+        setProgress(
+            percent,
+            'Sedang mengunggah... ' + percent + '% (' + formatBytes(clamped) + ' / ' + formatBytes(total) + ')'
+        );
+    }
+
+    function fallbackCopyText(text) {
+        return new Promise(function(resolve, reject) {
+            var textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.top = '-1000px';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+
+            var ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {
+                ok = false;
+            }
+            document.body.removeChild(textarea);
+
+            if (ok) resolve();
+            else reject(new Error('Gagal menyalin link.'));
+        });
+    }
+
+    function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(function() {
+                return fallbackCopyText(text);
+            });
+        }
+        return fallbackCopyText(text);
+    }
+
+    function showCopyFeedback(btn, success) {
+        if (!btn.getAttribute('data-label')) {
+            btn.setAttribute('data-label', btn.textContent);
+        }
+        btn.textContent = success ? 'Tersalin!' : 'Gagal menyalin';
+        if (success) {
+            btn.classList.add('copied');
+        } else {
+            btn.classList.remove('copied');
+        }
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(function() {
+            btn.textContent = btn.getAttribute('data-label');
+            btn.classList.remove('copied');
+        }, 2000);
+    }
+
+    // Delegasi klik tombol "Salin Link" — bekerja untuk pesan dari server,
+    // respons AJAX upload biasa, maupun hasil upload chunk.
+    document.addEventListener('click', function(e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.btn-copy') : null;
+        if (!btn) return;
+
+        var container = btn.closest('.message') || document;
+        var link = container.querySelector('a.btn-link');
+        if (!link) return;
+
+        var url = new URL(link.getAttribute('href'), window.location.href).href;
+        copyText(url).then(
+            function() {
+                showCopyFeedback(btn, true);
+            },
+            function() {
+                showCopyFeedback(btn, false);
+            }
+        );
+    });
 
     function showError(msg) {
         document.getElementById('message-container').innerHTML =
@@ -493,6 +660,7 @@
     function uploadDirect(file, onDone, onFail) {
         var formData = new FormData();
         formData.append('fileToUpload', file);
+        formData.append('duration', String(getSelectedDuration()));
 
         var xhr = new XMLHttpRequest();
         xhr.open('POST', '', true);
@@ -500,10 +668,11 @@
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
                 var percentComplete = Math.round((e.loaded / e.total) * 100);
-                setProgress(percentComplete, 'Sedang mengunggah... ' + percentComplete + '%');
 
-                if (percentComplete === 100) {
-                    setProgress(100, 'Memproses file di server...');
+                if (percentComplete >= 100) {
+                    setProgress(100, 'Memproses file di server... (' + formatBytes(file.size) + ')');
+                } else {
+                    setUploadProgress(Math.min(file.size, e.loaded), file.size, percentComplete);
                 }
             }
         };
@@ -569,7 +738,11 @@
             var initRes = await fetch('/api/chunk/init', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ filename: file.name, size: file.size }),
+                body: JSON.stringify({
+                    filename: file.name,
+                    size: file.size,
+                    duration: getSelectedDuration(),
+                }),
             });
             var initData = parseJsonSafe(await initRes.text()) || {};
             if (!initRes.ok || !initData.success) {
@@ -590,13 +763,13 @@
                     return function(loadedInChunk) {
                         var loaded = chunkStart + loadedInChunk;
                         var percent = Math.min(99, Math.floor((loaded / file.size) * 100));
-                        setProgress(percent, 'Sedang mengunggah... ' + percent + '%');
+                        setUploadProgress(loaded, file.size, percent);
                     };
                 })(start));
             }
 
             // 3) Minta server menggabungkan chunk menjadi file final.
-            setProgress(100, 'Menyatukan file di server...');
+            setProgress(100, 'Menyatukan file di server... (' + formatBytes(file.size) + ')');
             var completeRes = await fetch('/api/chunk/' + uploadId + '/complete', {
                 method: 'POST',
             });
@@ -611,8 +784,10 @@
             var downloadAttr = isMediaFile ? '' : 'download';
             var html =
                 "<div class='message success'><strong>Berhasil!</strong> File " + filename + " telah diunggah." +
-                " <br><small style='color:#e53e3e;'>(File ini akan dihapus otomatis dalam 1 jam)</small><br>" +
-                "<a href='" + escapeHtml(completeData.url) + "' target='_blank' " + downloadAttr + " class='btn-link'>Buka / Download File</a></div>";
+                " <br><small style='color:#e53e3e;'>(File ini akan dihapus otomatis dalam " +
+                durationLabel(completeData.expires_in) + ")</small><br>" +
+                "<a href='" + escapeHtml(completeData.url) + "' target='_blank' " + downloadAttr + " class='btn-link'>Buka / Download File</a>" +
+                " <button type='button' class='btn-copy'>Salin Link</button></div>";
             onDone(html);
         } catch (err) {
             // Batalkan sesi kalau sudah dibuat tapi gagal di tengah jalan.
@@ -666,7 +841,7 @@
         messageContainer.innerHTML = '';
         // Hapus juga pesan lama yang dirender server (di luar message-container) agar tidak nyangkut.
         document.querySelectorAll('.message').forEach(function(el) { el.remove(); });
-        setProgress(0, 'Sedang mengunggah... 0%');
+        setUploadProgress(0, file.size, 0);
 
         function onDone(html) {
             messageContainer.innerHTML = html;

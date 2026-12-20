@@ -12,6 +12,12 @@ import {
   completeChunkUpload,
   abortChunkUpload,
   isMedia,
+  isUploadExpired,
+  removeUpload,
+  parseDuration,
+  durationLabel,
+  DURATION_OPTIONS,
+  DEFAULT_DURATION,
   UploadError,
   MAX_FILE_SIZE,
 } from './lib/storage.js';
@@ -153,30 +159,48 @@ app.onError(async ({ code, error, request }) => {
 
 // ---- Halaman web ----
 
+function renderIndexPage(message = null, selectedDuration = DEFAULT_DURATION) {
+  return renderView('index', {
+    message,
+    durations: DURATION_OPTIONS,
+    defaultDuration: DEFAULT_DURATION,
+    selectedDuration,
+  });
+}
+
 app.get('/', async () => {
-  return htmlResponse(await renderView('index', { message: null }));
+  return htmlResponse(await renderIndexPage());
 });
 
 // Upload lewat form web — balas HTML berisi blok .message (dipakai AJAX & non-AJAX).
 app.post('/', async ({ body }) => {
+  let selectedDuration = DEFAULT_DURATION;
+  try {
+    selectedDuration = parseDuration(body && body.duration);
+  } catch {
+    // Durasi tidak valid → select tetap di default; pesan error diisi di bawah.
+  }
+
   let message;
   try {
-    const result = await handleDirectUpload(findFile(body));
+    const result = await handleDirectUpload(findFile(body), body && body.duration);
     const downloadAttr = isMedia(result.ext) ? '' : 'download';
     message = {
       type: 'success',
       html:
         `<strong>Berhasil!</strong> File ${result.name} telah diunggah.` +
-        " <br><small style='color:#e53e3e;'>(File ini akan dihapus otomatis dalam 1 jam)</small><br>" +
-        `<a href='/${result.relative}' target='_blank' ${downloadAttr} class='btn-link'>Buka / Download File</a>`,
+        ` <br><small style='color:#e53e3e;'>(File ini akan dihapus otomatis dalam ${durationLabel(result.expiresIn)})</small><br>` +
+        `<a href='/${result.relative}' target='_blank' ${downloadAttr} class='btn-link'>Buka / Download File</a>` +
+        " <button type='button' class='btn-copy'>Salin Link</button>",
     };
+    selectedDuration = result.expiresIn;
   } catch (err) {
     if (!(err instanceof UploadError)) console.error('Upload error:', err);
     const text =
       err instanceof UploadError ? err.message : 'Terjadi kesalahan saat mengunggah file Anda.';
     message = { type: 'error', html: `<strong>Gagal!</strong> ${text}` };
   }
-  return htmlResponse(await renderView('index', { message }));
+  return htmlResponse(await renderIndexPage(message, selectedDuration));
 });
 
 // ---- API JSON ----
@@ -188,7 +212,7 @@ function uploadSuccessPayload(result, request) {
     filename: result.name,
     url: `${baseUrl(request)}/${result.relative}`,
     type: 'temporary',
-    expires_in: 3600,
+    expires_in: result.expiresIn,
   };
 }
 
@@ -201,7 +225,7 @@ function uploadErrorResponse(err, fallback) {
 
 async function apiUpload({ body, request }) {
   try {
-    const result = await handleDirectUpload(findFile(body));
+    const result = await handleDirectUpload(findFile(body), body && body.duration);
     return jsonResponse(uploadSuccessPayload(result, request));
   } catch (err) {
     return uploadErrorResponse(err, 'Terjadi kesalahan saat menyimpan file di server.');
@@ -312,6 +336,12 @@ async function serveUpload({ params, request }) {
   if (!info.isFile()) return renderError(404);
 
   const name = path.basename(resolved);
+
+  if (await isUploadExpired(name)) {
+    await removeUpload(name);
+    return renderError(404);
+  }
+
   const ext = path.extname(name).slice(1).toLowerCase();
   const media = isMedia(ext);
   const file = Bun.file(resolved);

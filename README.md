@@ -1,7 +1,7 @@
 # Kaminoa Uploader
 
 Layanan unggah file sederhana. Pilih file, unggah, lalu dapatkan tautan untuk dibagikan.
-Semua file bersifat sementara dan dihapus otomatis dalam 1 jam. Versi Bun + ElysiaJS.
+Semua file bersifat sementara dan dihapus otomatis sesuai durasi yang dipilih (1 jam, 6 jam, 12 jam, atau 1 hari). Versi Bun + ElysiaJS.
 
 ## Menjalankan
 
@@ -34,12 +34,14 @@ Variabel lingkungan opsional: `PORT` (default `5264`), `HOST` (default `0.0.0.0`
 `POST /api` dengan `Content-Type: multipart/form-data`:
 
 - `file` — file yang diunggah (wajib, maks. 100MB)
+- `duration` — durasi penyimpanan dalam detik (opsional): `3600` (1 jam, default), `21600` (6 jam), `43200` (12 jam), `86400` (1 hari)
 
-Semua unggahan bersifat sementara dan dihapus otomatis dalam 1 jam.
+Semua unggahan bersifat sementara dan dihapus otomatis sesuai durasi yang dipilih.
 
 ```bash
 curl -X POST http://localhost:5264/api \
-  -F "file=@/path/ke/file.jpg"
+  -F "file=@/path/ke/file.jpg" \
+  -F "duration=21600"
 ```
 
 Respons sukses:
@@ -55,11 +57,13 @@ Respons sukses:
 }
 ```
 
+`expires_in` mengikuti `duration` yang dipilih (mis. `21600` untuk 6 jam).
+
 ### Upload file besar (chunked)
 
 File besar (hingga 100MB) dapat diunggah bertahap dalam chunk berukuran 5MB:
 
-1. `POST /api/chunk/init` dengan JSON `{ "filename": "video.mp4", "size": 104857600 }` → dapatkan `uploadId`, `chunkSize`, `totalChunks`.
+1. `POST /api/chunk/init` dengan JSON `{ "filename": "video.mp4", "size": 104857600, "duration": 21600 }` (`duration` opsional, default 3600) → dapatkan `uploadId`, `chunkSize`, `totalChunks`.
 2. `PUT /api/chunk/:uploadId/:index` dengan header `Content-Type: application/octet-stream` dan isi chunk mentah (`index` mulai dari `0`).
 3. `POST /api/chunk/:uploadId/complete` → file digabung dan respons sama seperti `POST /api`.
 4. `DELETE /api/chunk/:uploadId` (opsional) untuk membatalkan sesi.
@@ -90,8 +94,9 @@ Deploy di Dokploy:
 
 - Nama file diacak jadi 8 karakter heksadesimal, ekstensi asli dipertahankan.
 - Batas ukuran 100MB diberlakukan di server maupun sisi klien. File > 10MB diunggah otomatis per chunk 5MB.
+- Durasi penyimpanan bisa dipilih: 1 jam, 6 jam, 12 jam, atau 1 hari. Waktu kedaluwarsa tiap file disimpan di `uploads/meta/<nama>.json`.
 - Chunk disimpan sementara di `uploads/chunks/<uploadId>/`, lalu digabung ke `uploads/temp/` setelah lengkap.
-- File sementara & sesi chunk yang umurnya > 1 jam dibersihkan otomatis (saat ada upload + setiap 10 menit).
+- File yang sudah kedaluwarsa tidak bisa diakses lagi (dicek saat diakses) dan dihapus oleh cleanup berkala (saat ada upload + setiap 10 menit). Sesi chunk tak selesai & file lama tanpa metadata dibersihkan setelah 1 jam.
 - File non-media dipaksa download (`Content-Disposition: attachment` + `X-Content-Type-Options: nosniff`).
 
 ## Struktur
@@ -100,7 +105,8 @@ Deploy di Dokploy:
 server.js        — server Elysia, routing, handler error
 lib/storage.js   — logika simpan file, chunk, penamaan acak, cleanup, validasi
 views/           — template EJS (index, docs, error)
-uploads/temp/    — file sementara (semua unggahan), dihapus otomatis tiap > 1 jam
+uploads/temp/    — file sementara (semua unggahan), dihapus otomatis sesuai durasi
+uploads/meta/    — metadata waktu kedaluwarsa tiap file
 uploads/chunks/  — sesi upload bertahap yang sedang berjalan
 Dockerfile       — image produksi (Bun + ElysiaJS)
 ```

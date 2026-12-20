@@ -23,7 +23,7 @@ COPY views ./views
 
 # Folder unggahan harus bisa ditulis oleh user non-root `bun`.
 # Mount volume persisten Dokploy ke /app/uploads agar file bertahan saat redeploy.
-RUN mkdir -p uploads/temp uploads/chunks && chown -R bun:bun uploads
+RUN mkdir -p uploads/temp uploads/chunks uploads/meta && chown -R bun:bun uploads
 
 USER bun
 EXPOSE 5264
