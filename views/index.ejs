@@ -185,6 +185,54 @@
             outline: 2px solid rgba(232, 200, 122, 0.7);
             outline-offset: 1px;
         }
+        .file-preview {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(232, 200, 122, 0.3);
+            border-radius: 10px;
+        }
+        .file-preview[hidden] {
+            display: none;
+        }
+        .file-preview img,
+        .file-preview video {
+            display: block;
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 6px;
+            background: #000;
+        }
+        .file-preview audio {
+            width: 100%;
+        }
+        .file-preview-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            font-family: 'EB Garamond', serif;
+            font-size: 15px;
+            color: #cdbf97;
+            word-break: break-word;
+        }
+        .file-preview-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(232, 200, 122, 0.2);
+            border: 1px solid rgba(232, 200, 122, 0.45);
+            color: #f6e6b8;
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+        }
         #submit-btn {
             width: 100%;
             padding: 14px;
@@ -449,9 +497,10 @@
                 <span>Klik atau Seret File ke Sini</span>
                 <small>Maksimal ukuran file: 100MB</small>
             </div>
-            <input type="file" name="fileToUpload" id="fileToUpload" onchange="document.getElementById('file-name').textContent = this.files[0] ? 'File terpilih: ' + this.files[0].name : ''">
+            <input type="file" name="fileToUpload" id="fileToUpload">
         </div>
         <div id="file-name"></div>
+        <div id="file-preview" class="file-preview" hidden></div>
         <div class="duration-select-wrapper">
             <label for="duration">Durasi penyimpanan</label>
             <select name="duration" id="duration">
@@ -542,6 +591,83 @@
     function durationLabel(seconds) {
         var labels = { '3600': '1 jam', '21600': '6 jam', '43200': '12 jam', '86400': '1 hari' };
         return labels[String(seconds)] || '1 jam';
+    }
+
+    // ---- Preview lokal file yang dipilih (sebelum upload) ----
+    var previewObjectUrl = null;
+
+    function clearFilePreview() {
+        if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = null;
+        }
+        var container = document.getElementById('file-preview');
+        container.innerHTML = '';
+        container.hidden = true;
+    }
+
+    function buildPreviewMeta(badgeText, sizeBytes) {
+        var meta = document.createElement('div');
+        meta.className = 'file-preview-meta';
+
+        var badge = document.createElement('span');
+        badge.className = 'file-preview-badge';
+        badge.textContent = badgeText;
+        meta.appendChild(badge);
+
+        var size = document.createElement('span');
+        size.textContent = formatBytes(sizeBytes);
+        meta.appendChild(size);
+
+        return meta;
+    }
+
+    function showFilePreview(file) {
+        clearFilePreview();
+
+        var container = document.getElementById('file-preview');
+        var type = (file.type || '').toLowerCase();
+        var ext = (file.name.indexOf('.') !== -1 ? file.name.split('.').pop() : '').toLowerCase();
+        var badgeText = ext ? ext.toUpperCase() : 'FILE';
+
+        var isImage =
+            /^image\/(jpeg|png|gif|webp)$/.test(type) ||
+            ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf(ext) !== -1;
+        var isVideo =
+            /^video\/(mp4|webm|ogg)$/.test(type) ||
+            ['mp4', 'webm'].indexOf(ext) !== -1 ||
+            (ext === 'ogg' && type.indexOf('audio/') !== 0);
+        var isAudio =
+            type.indexOf('audio/') === 0 ||
+            ['mp3', 'wav', 'm4a', 'aac', 'flac', 'oga'].indexOf(ext) !== -1 ||
+            (ext === 'ogg' && type.indexOf('audio/') === 0);
+
+        var media = null;
+        if (isImage) {
+            media = document.createElement('img');
+            media.alt = 'Preview ' + file.name;
+        } else if (isVideo) {
+            media = document.createElement('video');
+            media.controls = true;
+            media.muted = true;
+            media.playsInline = true;
+            media.preload = 'metadata';
+        } else if (isAudio) {
+            media = document.createElement('audio');
+            media.controls = true;
+            media.preload = 'metadata';
+        }
+
+        if (media) {
+            previewObjectUrl = URL.createObjectURL(file);
+            media.src = previewObjectUrl;
+            container.appendChild(media);
+            container.appendChild(buildPreviewMeta(badgeText, file.size));
+        } else {
+            container.appendChild(buildPreviewMeta(badgeText + ' · preview tidak tersedia', file.size));
+        }
+
+        container.hidden = false;
     }
 
     function scrollToMessage() {
@@ -808,12 +934,26 @@
         document.getElementById('message-container').innerHTML = '';
         document.querySelectorAll('.message').forEach(function(el) { el.remove(); });
 
-        // Validasi ukuran langsung saat file dipilih, tanpa perlu upload dulu.
-        if (this.files[0] && this.files[0].size > MAX_FILE_SIZE) {
-            this.value = '';
-            document.getElementById('file-name').textContent = '';
-            showError('Ukuran file terlalu besar. Maksimal 100MB.');
+        var file = this.files[0];
+        var fileNameEl = document.getElementById('file-name');
+
+        if (!file) {
+            fileNameEl.textContent = '';
+            clearFilePreview();
+            return;
         }
+
+        // Validasi ukuran langsung saat file dipilih, tanpa perlu upload dulu.
+        if (file.size > MAX_FILE_SIZE) {
+            this.value = '';
+            fileNameEl.textContent = '';
+            clearFilePreview();
+            showError('Ukuran file terlalu besar. Maksimal 100MB.');
+            return;
+        }
+
+        fileNameEl.textContent = 'File terpilih: ' + file.name;
+        showFilePreview(file);
     });
 
     document.querySelector('form').addEventListener('submit', function(e) {
@@ -849,6 +989,7 @@
             loadingContainer.style.display = 'none';
             fileInput.value = '';
             document.getElementById('file-name').textContent = '';
+            clearFilePreview();
             scrollToMessage();
         }
 
